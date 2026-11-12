@@ -58,3 +58,62 @@ def recall_draws(score, y, groups, capacity: float, n_boot: int = 300, seed: int
         top = np.argsort(-score[idx], kind="stable")[:k]
         out.append(yy[top].sum() / yy.sum())
     return np.asarray(out)
+
+
+REGIMES = ("all labels", "declined dropped", "declined counted as fraud", "control group, reweighted")
+
+
+def feedback_labels(y, declined, live, regime: str, control=None, control_share: float = 0.05):
+    """What a model retrained after launch would learn from, when the live policy declines some payments.
+
+    A declined payment never completes, so it never gets a chargeback: its true label is never seen.
+    ``live`` marks payments made while the policy ran, ``declined`` those it declined, and ``control``
+    a random ``control_share`` of live payments that bypassed the policy (approved or reviewed as before),
+    so they keep their labels even where the policy would have declined. Returns ``(labels, weight, keep)``:
+
+    * ``all labels``: the truth, which no live system has (the benchmark);
+    * ``declined dropped``: declined payments left out of training, the usual default;
+    * ``declined counted as fraud``: declined payments labelled fraud, the other common shortcut;
+    * ``control group, reweighted``: declined payments left out, and control payments the policy would have
+      declined weighted by 1 / ``control_share`` so they stand in for the declined ones they represent.
+    """
+    y = np.asarray(y, int)
+    declined = np.asarray(declined, bool) & np.asarray(live, bool)
+    weight = np.ones(len(y))
+    labels = y.copy()
+    if regime == "all labels":
+        keep = np.ones(len(y), bool)
+    elif regime == "declined dropped":
+        keep = ~declined
+    elif regime == "declined counted as fraud":
+        keep = np.ones(len(y), bool)
+        labels = np.where(declined, 1, y)
+    elif regime == "control group, reweighted":
+        if control is None:
+            raise ValueError("the control-group regime needs the control mask")
+        control = np.asarray(control, bool) & np.asarray(live, bool)
+        keep = ~declined | control
+        weight = np.where(declined & control, 1.0 / control_share, 1.0)
+    else:
+        raise ValueError(f"unknown regime {regime!r}; choose from {REGIMES}")
+    return labels, weight, keep
+
+
+def recall_diff_draws(score_a, score_b, y, groups, capacity: float, n_boot: int = 300, seed: int = 0) -> np.ndarray:
+    """Bootstrap draws of recall at capacity of ``score_a`` minus ``score_b`` on the same payments,
+    resampling customers jointly so the comparison is paired."""
+    a, b, y = np.asarray(score_a, float), np.asarray(score_b, float), np.asarray(y, int)
+    rng = np.random.default_rng(seed)
+    codes, uniq = pd.factorize(pd.Series(groups))
+    idx_by = pd.Series(np.arange(len(y))).groupby(codes).apply(np.array).to_numpy()
+    out = []
+    for _ in range(n_boot):
+        idx = np.concatenate(idx_by[rng.integers(0, len(uniq), len(uniq))])
+        yy = y[idx]
+        if yy.sum() == 0:
+            continue
+        k = max(1, int(round(capacity * len(idx))))
+        ra = yy[np.argsort(-a[idx], kind="stable")[:k]].sum() / yy.sum()
+        rb = yy[np.argsort(-b[idx], kind="stable")[:k]].sum() / yy.sum()
+        out.append(ra - rb)
+    return np.asarray(out)

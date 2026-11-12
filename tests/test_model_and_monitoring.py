@@ -91,3 +91,43 @@ def test_feature_labels_say_when_a_field_is_masked():
     assert model.feature_label("C1") == "C1 (masked count)"
     assert "masked" in model.feature_label("D4_date")
     assert model.feature_label("cust_tx_1h") == "customer's payments, past hour"
+
+
+def test_feedback_labels_hide_declined_payments():
+    y = np.array([1, 1, 0, 0, 1, 0])
+    live = np.array([False, True, True, True, True, True])
+    would = np.array([True, True, True, False, False, False])   # row 0 is before launch, so it is never declined
+    control = np.array([False, True, False, False, False, False])
+    lab, w, keep = monitoring.feedback_labels(y, would, live, "all labels")
+    assert keep.all() and (lab == y).all() and (w == 1).all()
+    lab, w, keep = monitoring.feedback_labels(y, would, live, "declined dropped")
+    assert keep.tolist() == [True, False, False, True, True, True]
+    lab, w, keep = monitoring.feedback_labels(y, would, live, "declined counted as fraud")
+    assert keep.all() and lab.tolist() == [1, 1, 1, 0, 1, 0]
+    lab, w, keep = monitoring.feedback_labels(y, would, live, "control group, reweighted", control, 0.05)
+    assert keep.tolist() == [True, True, False, True, True, True]   # the control payment keeps its label
+    assert w[1] == 20 and (np.delete(w, 1) == 1).all()
+
+
+def test_recall_diff_draws_is_zero_for_the_same_score_and_signed():
+    rng = np.random.default_rng(1)
+    y = (rng.random(2000) < 0.05).astype(int)
+    good = y + rng.normal(0, 0.3, 2000)
+    noise = rng.normal(0, 1, 2000)
+    groups = np.arange(2000) // 2
+    assert np.allclose(monitoring.recall_diff_draws(good, good, y, groups, 0.05, n_boot=20), 0)
+    assert np.median(monitoring.recall_diff_draws(good, noise, y, groups, 0.05, n_boot=50)) > 0.3
+
+
+def test_fit_lightgbm_uses_row_weights():
+    rng = np.random.default_rng(2)
+    X = pd.DataFrame({"a": rng.normal(size=600)})
+    y = (X["a"] + rng.normal(0, 1, 600) > 1).astype(int).to_numpy()
+    split = np.where(np.arange(600) < 450, "train", "valid")
+    d = model.Design(X=X, y=y, split=split, amount=np.ones(600), day=np.arange(600), transaction_id=np.arange(600))
+    p = {"num_leaves": 4, "min_child_samples": 5, "learning_rate": 0.2}
+    base = model.fit_lightgbm(d, p, rounds=30).predict(X)
+    same = model.fit_lightgbm(d, p, rounds=30, weight=np.ones(600)).predict(X)
+    heavy = model.fit_lightgbm(d, p, rounds=30, weight=np.where(y == 1, 10.0, 1.0)).predict(X)
+    assert np.allclose(base, same)
+    assert heavy.mean() > base.mean()   # up-weighting fraud raises the predicted rates

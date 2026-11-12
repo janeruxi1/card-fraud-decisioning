@@ -43,6 +43,9 @@ earlier payments (velocity, amount against their history, email or device change
 - **Six months of data.** Decay was measured over two months only; seasonality is not covered.
 - **Costs, review accuracy and chargeback delays are assumptions** from the brief, with sensitivity shown.
 - **No fairness evaluation is possible**: the data has no protected attributes.
+- **Feedback loop.** Declined payments are never labelled. Simulated here, it costs no detectable recall at
+  the policy's decline rate and -0.8 points [-1.8, -0.1] at 2.45% declines if they are simply dropped; a 5%
+  rules control group, reweighted, recovers it. The simulation retrains once.
 
 ## Monitoring (if deployed)
 
@@ -50,3 +53,5 @@ earlier payments (velocity, amount against their history, email or device change
   by construction and are excluded from alerts).
 - Monthly, as chargebacks arrive: recall and dollar recall at capacity, realized cost per 1,000 payments,
   calibration by decile.
+- Keep a random 5% of payments on today's rules: its labels are not shaped by the model's declines, so it
+  measures the real saving and supplies unbiased training labels.

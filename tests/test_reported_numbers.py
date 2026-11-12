@@ -97,3 +97,38 @@ def test_memo_numbers_match_records():
     _, memo = expected()
     text = (ROOT / "reports" / "decision_memo.md").read_text(encoding="utf-8")
     assert not sorted(s for s in memo if s not in text)
+
+
+def test_feedback_loop_numbers_match_record():
+    """The feedback-loop check (notebook 06, section 5) has its own record; README, results page,
+    memo and model card quote it."""
+    if not (M / "06b_feedback_loop.json").exists():
+        pytest.skip("06b record not present")
+    r = {(x["decline_setting"], x["regime"]): x for x in rec("06b_feedback_loop")["results"]}
+    pol, free = "expected-cost policy", "no good-customer guardrail"
+
+    def pts(x):
+        return f"{100 * x:+.1f}".replace("+-", "-")
+
+    drop, ctrl, fraud = (r[(free, k)] for k in ("declined dropped", "control group, reweighted", "declined counted as fraud"))
+
+    def diff(row):
+        lo, hi = row["recall_vs_all_labels_ci"]
+        return f"{pts(row['recall_vs_all_labels'])} [{pts(lo)}, {pts(hi)}]"
+
+    rate, loss = f"{drop['declined_share_of_live']:.2%}", diff(drop)
+    readme = {f"{rate} rate", f"{loss.split(' [')[0]} points [{loss.split(' [')[1]}"}
+    results = {f"{rate} rate", f"**{pts(drop['recall_vs_all_labels'])} points** of recall [{loss.split(' [')[1]}",
+               f"**{r[(pol, 'declined dropped')]['declined_share_of_live']:.2%}** of payments",
+               f"hiding {r[(pol, 'declined dropped')]['fraud_labels_hidden_share']:.0%} of fraud labels",
+               f"({drop['fraud_labels_hidden_share']:.0%} of fraud labels hidden)", f"({diff(ctrl)})", f"({diff(fraud)})",
+               f"the {1 - drop['declined_that_were_fraud']:.0%} of declines"}
+    card = {f"at {rate} declines", f"{loss.split(' [')[0]} points [{loss.split(' [')[1]}"}
+    memo = {f"at the {drop['declined_share_of_live']:.2%} rate", f"costs {abs(100 * drop['recall_vs_all_labels']):.1f} points"}
+    # no detectable loss at the policy's own rate: every interval there includes zero
+    assert all(r[(pol, k)]["recall_vs_all_labels_ci"][0] <= 0 <= r[(pol, k)]["recall_vs_all_labels_ci"][1] for k in ("declined dropped", "declined counted as fraud",
+                                                                           "control group, reweighted"))
+    for path, claims in (("README.md", readme), ("docs/results.md", results), ("reports/model_card.md", card),
+                         ("reports/decision_memo.md", memo)):
+        text = (ROOT / path).read_text(encoding="utf-8")
+        assert not sorted(s for s in claims if s not in text), path

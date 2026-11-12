@@ -115,3 +115,13 @@ Recorded here rather than edited into the plan above, so the plan still shows wh
   - Phase 6 changed in place: the frozen model stopped early on days 120–149, which are the first two
     monitoring windows, so those windows were flattered. It now stops on days 105–119, and every
     window's recall has a customer-resampled interval.
+
+- **2026-11-12: the feedback loop, and pinned versions.**
+  - Phase 6, section 5 (record `06b_feedback_loop.json`): a model launched on day 60 declines its
+    highest-scoring payments until day 119, so their labels are never seen; a new model is retrained on
+    days 0–119 with the declined payments dropped, counted as fraud, or represented by a 5% control group
+    reweighted by 20, and compared with a model retrained on every label, on every payment after day 120.
+    Run at the expected-cost policy's decline rate and at the rate without the good-customer guardrail.
+  - `requirements-lock.txt` pins the exact library versions of the 2026-11-05 run (Python 3.10), and CI
+    installs it, because a rerun with newer libraries changed which of the two tied models came first.
+

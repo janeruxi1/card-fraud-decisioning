@@ -253,3 +253,127 @@ show_verdict(
     ],
     "Packaging: README, decision memo, model card and the demo.",
 )
+
+
+# %% [markdown]
+# ## 5. The feedback loop: labels the policy never sees
+#
+# *Added 2026-11-12, after the results above; see `PROJECT_PLAN.md`. It has its own record
+# (`06b_feedback_loop`) so the phase 6 record stays as it was.*
+#
+# Once a model declines payments, those payments never complete, so they never get a chargeback: the
+# next model is retrained without them. The declined payments are the ones the model was surest were
+# fraud, so the retrained model sees less of the very fraud the first one caught. This section measures
+# how much that costs, using the fact that this data set has every label.
+#
+# **The simulation.** A model is "launched" on day 60, fitted on days 0–44 and stopped on days 45–59. From
+# day 60 to the end of the training months it declines its highest-scoring payments, at the expected-cost
+# policy's decline rate (notebook 05) and at the higher rate it would have without the good-customer
+# guardrail; its decline threshold is set before launch, on days 45–59. A random 5% of payments bypass the
+# policy as a control group. A new model is then retrained on days 0–119, exactly like the frozen model in
+# section 1, under four ways of handling the declined payments, and scored on every payment after day 120:
+#
+# 1. **all labels**: the truth, which no live system has (this is the frozen model of section 1);
+# 2. **declined dropped**: left out of training, the usual default;
+# 3. **declined counted as fraud**: the other common shortcut;
+# 4. **control group, reweighted**: declined payments left out, and control payments the policy would have
+#    declined weighted by 20 (one over 5%) so they stand in for the declined ones.
+
+# %%
+CONTROL_SHARE = 0.05
+LAUNCH = data.TRAIN_END - 4 * WIDTH                     # day 60: half the training months run under the policy
+launch_model = fit_on(day < LAUNCH - WIDTH, (day >= LAUNCH - WIDTH) & (day < LAUNCH))
+s_launch = launch_model.predict(D.X, num_iteration=launch_model.best_iteration)
+live = (day >= LAUNCH) & (day < data.TRAIN_END)
+before_launch = (day >= LAUNCH - WIDTH) & (day < LAUNCH)  # the decline threshold is set here, before launch
+control = np.random.default_rng(6).random(len(y)) < CONTROL_SHARE
+after = day >= data.TRAIN_END
+if SOURCE == "real":
+    p5 = read_metrics("05_policy")["policies"]
+    RATES = {"expected-cost policy": p5["Model: expected-cost policy"]["decline_rate"],
+             "no good-customer guardrail": p5["Model: expected cost, no guardrail"]["decline_rate"]}
+else:
+    RATES = {"expected-cost policy": 0.003, "no good-customer guardrail": 0.03}
+fit_mask = (split == "train") & (day < STOP_START)
+stop_mask = (split == "train") & (day >= STOP_START)
+N_BOOT_LOOP = 300 if SOURCE == "real" else 50
+
+loop_rows = []
+for rate_name, rate in RATES.items():
+    threshold = float(np.quantile(s_launch[before_launch], 1 - rate))
+    would = live & (s_launch >= threshold)          # declined, or would have been for a control payment
+    hidden = would & ~control
+    base = {"decline_setting": rate_name, "decline_rate_target": float(rate),
+            "declined_share_of_live": float(hidden.sum() / live.sum()),
+            "fraud_labels_hidden_share": float(y[hidden].sum() / max(y[live].sum(), 1)),
+            "declined_that_were_fraud": float(y[hidden].mean()) if hidden.any() else None}
+    for regime in monitoring.REGIMES:
+        if regime == "all labels":
+            s = s_frozen
+        else:
+            labels, w, keep = monitoring.feedback_labels(y, would, live, regime, control, CONTROL_SHARE)
+            d = model.Design(X=D.X, y=labels, split=np.where(keep & fit_mask, "train", np.where(keep & stop_mask, "valid", "other")),
+                             amount=amount, day=day, transaction_id=D.transaction_id)
+            g = model.fit_lightgbm(d, GBM_PARAMS, GBM_ROUNDS, weight=None if (w == 1).all() else w)
+            s = g.predict(D.X, num_iteration=g.best_iteration)
+        e = model.evaluate(s[after], y[after], amount[after])
+        diff = (monitoring.recall_diff_draws(s[after], s_frozen[after], y[after], groups[after], config.REVIEW_CAPACITY,
+                                             n_boot=N_BOOT_LOOP, seed=11) if regime != "all labels" else np.zeros(1))
+        loop_rows.append({**base, "regime": regime, "recall_at_capacity": e["recall_at_capacity"], "pr_auc": e["pr_auc"],
+                          "recall_vs_all_labels": e["recall_at_capacity"] - model.evaluate(s_frozen[after], y[after], amount[after])["recall_at_capacity"],
+                          "recall_vs_all_labels_ci": [float(np.percentile(diff, 2.5)), float(np.percentile(diff, 97.5))]})
+loop = pd.DataFrame(loop_rows)
+loop[["decline_setting", "regime", "recall_at_capacity", "recall_vs_all_labels", "pr_auc"]].round(3)
+
+# %%
+fig, axes = plt.subplots(1, len(RATES), figsize=(12, 3.6), sharex=True)
+for ax, (rate_name, g) in zip(np.atleast_1d(axes), loop.groupby("decline_setting", sort=False)):
+    g = g[g["regime"] != "all labels"].iloc[::-1]
+    lo = np.array([c[0] for c in g["recall_vs_all_labels_ci"]])
+    hi = np.array([c[1] for c in g["recall_vs_all_labels_ci"]])
+    yy = np.arange(len(g))
+    ax.errorbar(100 * g["recall_vs_all_labels"], yy, xerr=[100 * (g["recall_vs_all_labels"] - lo), 100 * (hi - g["recall_vs_all_labels"])],
+                fmt="o", capsize=3, color="#2c3e50")
+    ax.axvline(0, color="#7f8c8d", lw=1)
+    ax.set_yticks(yy, g["regime"])
+    ax.set(title=f"Decline rate: {rate_name}\n({g['fraud_labels_hidden_share'].iloc[0]:.0%} of live fraud labels never seen)",
+           xlabel="recall at review capacity vs all labels (points)")
+fig.tight_layout()
+data.savefig(fig, "06b_feedback_loop", SOURCE)
+
+# %% [markdown]
+# **How to read the figure.** Each panel is one decline rate. Each point is a retrained model's recall at
+# review capacity on the payments after day 120, minus the recall of a model retrained with every label;
+# the bars are 95% intervals from resampling customers, paired on the same payments. Points left of zero
+# are what the lost labels cost; a bar that crosses zero means no loss could be detected.
+
+# %%
+write_metrics("06b_feedback_loop", {
+    "added": "2026-11-12, after the results above; see PROJECT_PLAN.md",
+    "launch_day": int(LAUNCH), "control_share": CONTROL_SHARE, "retrain_days": [0, data.TRAIN_END - 1],
+    "evaluated_from_day": int(data.TRAIN_END), "rates": RATES,
+    "results": loop.to_dict(orient="records"),
+}, SOURCE)
+
+
+def _loop_line(rate_name):
+    g = loop[loop["decline_setting"] == rate_name].set_index("regime")
+    parts = []
+    for regime in monitoring.REGIMES[1:]:
+        r = g.loc[regime]
+        lo, hi = r["recall_vs_all_labels_ci"]
+        parts.append(f"{regime} {100 * r['recall_vs_all_labels']:+.1f} points [{100 * lo:+.1f}, {100 * hi:+.1f}]")
+    first = g.iloc[0]
+    return (f"**At the {rate_name} decline rate** ({first['declined_share_of_live']:.2%} of live payments declined, hiding "
+            f"{first['fraud_labels_hidden_share']:.0%} of their fraud labels), recall against a model retrained with every label: "
+            + "; ".join(parts) + ".")
+
+
+show_verdict(
+    "Check: the feedback loop",
+    [_loop_line(n) for n in RATES]
+    + ["A bar that crosses zero means the loss is too small to detect with this much data; a control group costs the "
+       "fraud it lets through, so its size is a trade-off to price with fraud operations, as the review capacity was "
+       "in notebook 05."],
+    "Packaging: README, decision memo, model card and the demo.",
+)

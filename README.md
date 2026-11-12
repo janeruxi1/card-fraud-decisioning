@@ -24,6 +24,9 @@ checks every number below against the recorded results.
   with the same model and reviewers, saves **$1,152** [95% interval $794–$1,534].
 - **Watch it after launch.** Recall ends 9 points lower two months on, a week after a period ends only
   **29%** of its fraud is labelled, and a shadow trial needs 4 days of traffic but about ten weeks of chargebacks.
+- **Declined payments never get a label, but at this policy's decline rate that costs nothing measurable.**
+  Simulated on the real data, a retrained model loses no detectable recall; at the 2.45% rate without the
+  guardrail, dropping declined payments costs -0.8 points [-1.8, -0.1], which a 5% control group recovers.
 
 ![Cost per 1,000 payments, from approving everything to the expected-cost policy](reports/figures/00_readme_hero.png)
 
@@ -39,7 +42,7 @@ decline costs, and where each saving comes from. Drawn from the recorded results
 | Model | Logistic regression vs LightGBM with and without the provider's `V` columns; Optuna inside the training months; chosen by decision cost, with a paired bootstrap of the margin; isotonic calibration; SHAP reason codes | [03](notebooks/03_model.ipynb) |
 | Anomaly detection | Isolation Forest and a robust distance without labels: no better than chance here | [04](notebooks/04_anomaly.ipynb) |
 | Decision policy | Expected-cost approve / review / decline under daily capacity; guardrail chosen on validation; sensitivity to every cost; weak segments; value of capacity; shadow-trial length | [05](notebooks/05_policy.ipynb) |
-| Monitoring | Frozen vs refitted model with intervals per window; PSI drift; simulated chargeback delay; reviewers' same-day hit rate | [06](notebooks/06_monitoring.ipynb) |
+| Monitoring | Frozen vs refitted model with intervals per window; PSI drift; simulated chargeback delay; reviewers' same-day hit rate; the labels declined payments never get (feedback-loop simulation) | [06](notebooks/06_monitoring.ipynb) |
 
 ![Key results at a glance](reports/figures/00_readme_summary.png)
 
@@ -58,12 +61,14 @@ are a scenario ([brief](reports/scenario_brief.md)).
 - Costs, review accuracy and chargeback delays are assumptions; every headline is shown with its sensitivity.
 - Inputs are heavily anonymized, so reason codes name a signal (`C1`, `V258`), not its meaning.
 - The top two models are a statistical tie, and six months of data cover two months of decay and no seasonality.
+- The feedback-loop check retrains once; repeated retraining under the policy could compound the loss.
 
 <details>
 <summary><b>Run it</b></summary>
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-lock.txt                 # the exact versions behind the results (Python 3.10);
+                                                     # requirements.txt has looser ranges for a fresh setup
 python scripts/prepare_data.py                 # needs data/raw/train_*.csv, see data/raw/README.md
 python scripts/build_notebooks.py --execute    # runs 01-06 on the real data, writes reports/metrics
 pytest

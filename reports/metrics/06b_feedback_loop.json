@@ -1,0 +1,137 @@
+{
+  "source": "real",
+  "added": "2026-11-12, after the results above; see PROJECT_PLAN.md",
+  "launch_day": 60,
+  "control_share": 0.05,
+  "retrain_days": [
+    0,
+    119
+  ],
+  "evaluated_from_day": 120,
+  "rates": {
+    "expected-cost policy": 0.0026507405844612506,
+    "no good-customer guardrail": 0.03031581680677724
+  },
+  "results": [
+    {
+      "decline_setting": "expected-cost policy",
+      "decline_rate_target": 0.0026507405844612506,
+      "declined_share_of_live": 0.001787174273076036,
+      "fraud_labels_hidden_share": 0.042770926266071894,
+      "declined_that_were_fraud": 0.9560117302052786,
+      "regime": "all labels",
+      "recall_at_capacity": 0.3321787893781956,
+      "pr_auc": 0.5116401619521654,
+      "recall_vs_all_labels": 0.0,
+      "recall_vs_all_labels_ci": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "decline_setting": "expected-cost policy",
+      "decline_rate_target": 0.0026507405844612506,
+      "declined_share_of_live": 0.001787174273076036,
+      "fraud_labels_hidden_share": 0.042770926266071894,
+      "declined_that_were_fraud": 0.9560117302052786,
+      "regime": "declined dropped",
+      "recall_at_capacity": 0.3371268349002144,
+      "pr_auc": 0.525181306130829,
+      "recall_vs_all_labels": 0.004948045522018774,
+      "recall_vs_all_labels_ci": [
+        -0.002956595285144374,
+        0.009614296976270946
+      ]
+    },
+    {
+      "decline_setting": "expected-cost policy",
+      "decline_rate_target": 0.0026507405844612506,
+      "declined_share_of_live": 0.001787174273076036,
+      "fraud_labels_hidden_share": 0.042770926266071894,
+      "declined_that_were_fraud": 0.9560117302052786,
+      "regime": "declined counted as fraud",
+      "recall_at_capacity": 0.33663203034801253,
+      "pr_auc": 0.5129197613317047,
+      "recall_vs_all_labels": 0.004453240969816918,
+      "recall_vs_all_labels_ci": [
+        -0.0019636622526365334,
+        0.009291695343294002
+      ]
+    },
+    {
+      "decline_setting": "expected-cost policy",
+      "decline_rate_target": 0.0026507405844612506,
+      "declined_share_of_live": 0.001787174273076036,
+      "fraud_labels_hidden_share": 0.042770926266071894,
+      "declined_that_were_fraud": 0.9560117302052786,
+      "regime": "control group, reweighted",
+      "recall_at_capacity": 0.3359722909450767,
+      "pr_auc": 0.5166134546192075,
+      "recall_vs_all_labels": 0.0037935015668810745,
+      "recall_vs_all_labels_ci": [
+        -0.0024682452866648247,
+        0.008599269221774281
+      ]
+    },
+    {
+      "decline_setting": "no good-customer guardrail",
+      "decline_rate_target": 0.03031581680677724,
+      "declined_share_of_live": 0.02452778767740718,
+      "fraud_labels_hidden_share": 0.4107845709787457,
+      "declined_that_were_fraud": 0.669017094017094,
+      "regime": "all labels",
+      "recall_at_capacity": 0.3321787893781956,
+      "pr_auc": 0.5116401619521654,
+      "recall_vs_all_labels": 0.0,
+      "recall_vs_all_labels_ci": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "decline_setting": "no good-customer guardrail",
+      "decline_rate_target": 0.03031581680677724,
+      "declined_share_of_live": 0.02452778767740718,
+      "fraud_labels_hidden_share": 0.4107845709787457,
+      "declined_that_were_fraud": 0.669017094017094,
+      "regime": "declined dropped",
+      "recall_at_capacity": 0.32426191654296554,
+      "pr_auc": 0.5029716959412762,
+      "recall_vs_all_labels": -0.007916872835230071,
+      "recall_vs_all_labels_ci": [
+        -0.01840031148003913,
+        -0.0009136881115804351
+      ]
+    },
+    {
+      "decline_setting": "no good-customer guardrail",
+      "decline_rate_target": 0.03031581680677724,
+      "declined_share_of_live": 0.02452778767740718,
+      "fraud_labels_hidden_share": 0.4107845709787457,
+      "declined_that_were_fraud": 0.669017094017094,
+      "regime": "declined counted as fraud",
+      "recall_at_capacity": 0.334817746989939,
+      "pr_auc": 0.5210746562456389,
+      "recall_vs_all_labels": 0.0026389576117433755,
+      "recall_vs_all_labels_ci": [
+        -0.005634893966547191,
+        0.009999542126854059
+      ]
+    },
+    {
+      "decline_setting": "no good-customer guardrail",
+      "decline_rate_target": 0.03031581680677724,
+      "declined_share_of_live": 0.02452778767740718,
+      "fraud_labels_hidden_share": 0.4107845709787457,
+      "declined_that_were_fraud": 0.669017094017094,
+      "regime": "control group, reweighted",
+      "recall_at_capacity": 0.33118918027379185,
+      "pr_auc": 0.5090220268560863,
+      "recall_vs_all_labels": -0.0009896091044037658,
+      "recall_vs_all_labels_ci": [
+        -0.010068152287505122,
+        0.005031280222437117
+      ]
+    }
+  ]
+}

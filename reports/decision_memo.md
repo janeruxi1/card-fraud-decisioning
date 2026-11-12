@@ -57,6 +57,11 @@ after its $6 cost, falling as capacity grows (about $30 at 3%).
 - **Late labels.** Chargebacks arrive weeks late: a week after a period ends only 29% of its fraud
   labels are in. Monitor the review queue's hit rate daily; it fell from 88% to 72% as performance
   declined, while the score distribution moved little.
+- **The policy hides some of its own labels.** A declined payment never gets a chargeback, so the next
+  model never learns from it. At the recommended policy's decline rate this costs no measurable recall
+  (a simulation on these data); at the 2.45% rate without the guardrail, retraining without the declined
+  payments costs 0.8 points of recall. Keep 5% of payments on today's rules as a control group: it
+  recovers that loss and gives an unbiased measure of what the model saves.
 - **Anomaly detectors do not substitute for labels here.** The unusual payments are heavy legitimate
   customers; keep them for new products with no labels yet, not in the review queue.
 

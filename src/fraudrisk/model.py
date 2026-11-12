@@ -87,7 +87,8 @@ def rules_score(frame: pd.DataFrame) -> np.ndarray:
     return s["hits"].to_numpy() + s["TransactionAmt"].rank(pct=True).to_numpy() * 0.5
 
 
-def fit_lightgbm(d: Design, params: dict | None = None, rounds: int = 2000, seed: int = 0, patience: int = 50):
+def fit_lightgbm(d: Design, params: dict | None = None, rounds: int = 2000, seed: int = 0, patience: int = 50,
+                 weight: np.ndarray | None = None):
     import lightgbm as lgb
 
     p = {"objective": "binary", "metric": "average_precision", "learning_rate": 0.05, "num_leaves": 63, "min_child_samples": 100,
@@ -97,8 +98,9 @@ def fit_lightgbm(d: Design, params: dict | None = None, rounds: int = 2000, seed
          "num_threads": 4, "deterministic": True, "force_row_wise": True}
     p.update(params or {})
     tr, va = d.split == "train", d.split == "valid"
-    dtr = lgb.Dataset(d.X[tr], d.y[tr], free_raw_data=True)
-    dva = lgb.Dataset(d.X[va], d.y[va], reference=dtr)
+    w = np.asarray(weight, float) if weight is not None else None   # optional row weights (phase 6 feedback loop)
+    dtr = lgb.Dataset(d.X[tr], d.y[tr], weight=None if w is None else w[tr], free_raw_data=True)
+    dva = lgb.Dataset(d.X[va], d.y[va], weight=None if w is None else w[va], reference=dtr)
     booster = lgb.train(p, dtr, num_boost_round=rounds, valid_sets=[dva],
                         callbacks=[lgb.early_stopping(patience, verbose=False)])
     return booster
