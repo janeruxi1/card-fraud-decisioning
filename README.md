@@ -73,6 +73,21 @@ are a scenario ([brief](reports/scenario_brief.md)).
 - The top two models are a statistical tie, and six months of data cover two months of decay and no seasonality.
 - The feedback-loop check retrains once; repeated retraining under the policy could compound the loss.
 
+## Decisions I made
+
+- **Validate by time, never at random.** Fraud labels follow the customer, so a random split would have
+  rewarded recognizing known fraudsters (74% of fraud found against 16% on later months). I took the
+  lower, honest numbers.
+- **Choose the model by decision cost, not PR-AUC.** I changed the selection rule after the plan: the
+  candidate whose decisions cost least on the validation months ships, so the model and the decision
+  optimize the same thing. The top two are a statistical tie, and I report them as one.
+- **Keep the provider's `V` features, but report a model without them.** They add accuracy, but a reviewer
+  cannot explain a decline that rests on them.
+- **Pin library versions.** A rerun with newer libraries swapped which of the two tied models came first,
+  so CI now installs the exact versions behind the results.
+- **What I would do differently:** get real cost inputs and chargeback delays from the merchant instead of
+  assumptions, and test repeated retraining under the policy (the feedback-loop check retrains once).
+
 <details>
 <summary><b>Run it</b></summary>
 
