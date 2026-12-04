@@ -6,6 +6,10 @@
 
 **[Decision memo](reports/decision_memo.md)** · **[Live demo](https://janeruxi1-card-fraud-decisioning.streamlit.app/)** · **[Full results](docs/results.md)** · **[Model card](reports/model_card.md)** · **[Serving design](reports/serving_design.md)**
 
+> **Question:** Should each card payment be approved, sent to review or declined, when the team can review 1.5% of them?<br>
+> **Answer:** Decide by expected cost: **$3,430** per 1,000 payments against $5,299 under today's rules; the decision layer alone saves $1,152.<br>
+> **Why trust it:** 590,540 real payments, a label leak found and avoided by judging only later months, 95% intervals, and every cost assumption stress-tested.
+
 An online merchant must approve, decline or send to review every card payment, and its team can review
 1.5% of them. Built on **590,540 real e-commerce payments** (IEEE-CIS release, 3.50% fraud, 182 days): find
 the trap in how fraud is labelled, build features that only use the past, train and calibrate a model on
@@ -48,6 +52,12 @@ decline costs, and where each saving comes from. Drawn from the recorded results
 
 *Left: the leak a random split would hide. Middle: what each way of handling payments costs on the test
 months, in fraud losses plus review and decline costs. Right: how slowly fraud labels arrive.*
+
+## Live demo
+
+[![The live demo](reports/figures/00_demo_screenshot.png)](https://janeruxi1-card-fraud-decisioning.streamlit.app/)
+
+*A still of the [live demo](https://janeruxi1-card-fraud-decisioning.streamlit.app/). The app sleeps after a few idle days; if it does, click "Yes, get this app back up" and it is ready in about a minute.*
 
 ## Data
 
